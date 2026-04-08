@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>와인 데이터셋 탐색 대시보드</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8fafc; /* Light slate background */
+            color: #0f172a; /* Dark slate text */
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85); /* Semi-transparent white */
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+        .metric-value {
+            font-size: 2.25rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .text-gradient {
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .table-row-hover:hover {
+            background-color: rgba(241, 245, 249, 0.8);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-6 md:p-10 relative overflow-x-hidden">
+    <!-- Clean ambient light background shapes -->
+    <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-blue-100 blur-[100px] -z-10 opacity-60"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-pink-100 blur-[100px] -z-10 opacity-60"></div>
+
+    <div class="max-w-7xl mx-auto space-y-8 z-10 relative">
+        
+        <!-- Header -->
+        <header class="text-center md:text-left">
+            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight mb-2 text-slate-900">
+                <span class="text-gradient">머신러닝 모델 대시보드</span>
+            </h1>
+            <p class="text-slate-500 text-lg font-medium" id="subtitle">설정을 불러오는 중입니다...</p>
+        </header>
+
+        <div id="error-message" class="hidden bg-red-50 border border-red-200 text-red-600 p-4 rounded-xl text-center shadow-sm">
+            <code>results.json</code> 파일을 불러오는데 실패했습니다. 브라우저에서 이 파일을 직접 연 경우(<code>file:///</code>) 보안 정책(CORS)에 의해 차단되었을 수 있습니다. 로컬 웹 서버(예: <code>python -m http.server 8080</code>)를 통해 접속해주세요.
+        </div>
+
+        <div id="dashboard-content" class="hidden space-y-8">
+            <!-- Top Metrics Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="glass-card p-6 flex flex-col justify-center items-center md:items-start transition hover:-translate-y-1 hover:shadow-xl duration-300">
+                    <p class="text-slate-500 text-sm font-semibold uppercase tracking-wider mb-1">데이터셋</p>
+                    <p class="metric-value" id="metric-dataset">Wine</p>
+                </div>
+                <div class="glass-card p-6 flex flex-col justify-center items-center md:items-start transition hover:-translate-y-1 hover:shadow-xl duration-300">
+                    <p class="text-slate-500 text-sm font-semibold uppercase tracking-wider mb-1">학습 / 테스트 크기</p>
+                    <p class="metric-value" id="metric-sizes">142 / 36</p>
+                </div>
+                <div class="glass-card p-6 flex flex-col justify-center items-center md:items-start transition hover:-translate-y-1 hover:shadow-xl duration-300">
+                    <p class="text-slate-500 text-sm font-semibold uppercase tracking-wider mb-1">CV 평균 정확도</p>
+                    <p class="metric-value" id="metric-cv-acc">0.00%</p>
+                </div>
+                <div class="glass-card p-6 flex flex-col justify-center items-center md:items-start transition hover:-translate-y-1 hover:shadow-xl duration-300">
+                    <p class="text-slate-500 text-sm font-semibold uppercase tracking-wider mb-1">테스트 정확도</p>
+                    <p class="metric-value" id="metric-test-acc">0.00%</p>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Confusion Matrix -->
+                <div class="glass-card p-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center text-slate-800">
+                        <svg class="w-6 h-6 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                        테스트 오차 행렬 (Confusion Matrix)
+                    </h2>
+                    <div class="relative h-64 w-full">
+                        <canvas id="confusionMatrixChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Classification Report -->
+                <div class="glass-card p-6">
+                    <h2 class="text-xl font-bold mb-4 flex items-center text-slate-800">
+                        <svg class="w-6 h-6 mr-2 text-pink-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                        클래스별 테스트 평가 지표
+                    </h2>
+                    <div class="relative h-64 w-full">
+                        <canvas id="metricsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Features and Additional Details -->
+            <div class="glass-card p-6 overflow-hidden">
+                <h3 class="text-lg font-bold mb-4 text-slate-800">상세 테스트 분류 보고서</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="w-full text-left text-sm text-slate-600">
+                        <thead class="text-xs uppercase bg-slate-100 text-slate-600 font-semibold">
+                            <tr>
+                                <th scope="col" class="px-6 py-4">클래스 / 지표</th>
+                                <th scope="col" class="px-6 py-4">정밀도(Precision)</th>
+                                <th scope="col" class="px-6 py-4">재현율(Recall)</th>
+                                <th scope="col" class="px-6 py-4">F1 점수(F1-Score)</th>
+                                <th scope="col" class="px-6 py-4">데이터 수(Support)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-table-body" class="divide-y divide-slate-200 bg-white">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const response = await fetch('results.json');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                // Show content
+                document.getElementById('dashboard-content').classList.remove('hidden');
+                
+                // Populate Text Elements
+                document.getElementById('subtitle').textContent = `${data.dataset} 데이터셋에서 ${data.model_name} 모델 평가 결과`;
+                document.getElementById('metric-dataset').textContent = data.dataset;
+                document.getElementById('metric-sizes').textContent = `${data.train_size} / ${data.test_size}`;
+                
+                const cvAccStr = (data.cross_validation.mean_accuracy * 100).toFixed(2);
+                const cvStdStr = (data.cross_validation.std_accuracy * 100).toFixed(2);
+                document.getElementById('metric-cv-acc').textContent = `${cvAccStr}% (±${cvStdStr})`;
+                
+                const testAccStr = (data.test_evaluation.accuracy * 100).toFixed(2);
+                document.getElementById('metric-test-acc').textContent = `${testAccStr}%`;
+
+                // Common Options for Chart JS (Light Mode adapted)
+                Chart.defaults.color = '#475569';
+                Chart.defaults.borderColor = 'rgba(71, 85, 105, 0.1)';
+                Chart.defaults.font.family = "'Inter', sans-serif";
+
+                // Draw Confusion Matrix 
+                const cm = data.test_evaluation.confusion_matrix;
+                const classes = data.class_names;
+                
+                let bubbleData = [];
+                let maxVal = 0;
+                for(let i=0; i<cm.length; i++) {
+                    for(let j=0; j<cm[i].length; j++) {
+                        if(cm[i][j] > maxVal) maxVal = cm[i][j];
+                    }
+                }
+
+                for(let i=0; i<cm.length; i++) {
+                    for(let j=0; j<cm[i].length; j++) {
+                        if (cm[i][j] > 0) {
+                            bubbleData.push({
+                                x: j, // Predicted (columns)
+                                y: i, // True (rows)
+                                r: Math.max((cm[i][j] / maxVal) * 30, 5), // Size
+                                v: cm[i][j] // Value
+                            });
+                        }
+                    }
+                }
+
+                const ctxCm = document.getElementById('confusionMatrixChart').getContext('2d');
+                new Chart(ctxCm, {
+                    type: 'bubble',
+                    data: {
+                        datasets: [{
+                            label: '개수 (Count)',
+                            data: bubbleData,
+                            backgroundColor: 'rgba(56, 189, 248, 0.7)',
+                            borderColor: 'rgba(14, 165, 233, 1)',
+                            borderWidth: 2,
+                            hoverBackgroundColor: 'rgba(14, 165, 233, 0.9)'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                titleFont: { size: 14 },
+                                callbacks: {
+                                    label: function(context) {
+                                        const point = context.raw;
+                                        return `실제: ${classes[point.y]}, 예측: ${classes[point.x]} | 개수: ${point.v}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                type: 'category',
+                                labels: classes,
+                                title: { display: true, text: '예측 클래스 (Predicted)', color: '#64748b', font: { weight: 'bold' } },
+                                grid: { display: false }
+                            },
+                            y: {
+                                type: 'category',
+                                labels: classes,
+                                title: { display: true, text: '실제 클래스 (Actual)', color: '#64748b', font: { weight: 'bold' } },
+                                grid: { display: false },
+                                reverse: true
+                            }
+                        }
+                    }
+                });
+
+                // Classification Report Chart (Bar)
+                const report = data.test_evaluation.classification_report;
+                const classLabels = classes;
+                const precisions = classLabels.map(c => report[c].precision);
+                const recalls = classLabels.map(c => report[c].recall);
+                const f1s = classLabels.map(c => report[c]["f1-score"]);
+
+                const ctxMetrics = document.getElementById('metricsChart').getContext('2d');
+                new Chart(ctxMetrics, {
+                    type: 'bar',
+                    data: {
+                        labels: classLabels,
+                        datasets: [
+                            {
+                                label: '정밀도(Precision)',
+                                data: precisions,
+                                backgroundColor: 'rgba(236, 72, 153, 0.8)',
+                                borderRadius: 4
+                            },
+                            {
+                                label: '재현율(Recall)',
+                                data: recalls,
+                                backgroundColor: 'rgba(139, 92, 246, 0.8)',
+                                borderRadius: 4
+                            },
+                            {
+                                label: 'F1 점수(F1-Score)',
+                                data: f1s,
+                                backgroundColor: 'rgba(56, 189, 248, 0.8)',
+                                borderRadius: 4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: {
+                                    usePointStyle: true,
+                                    boxWidth: 8
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(15, 23, 42, 0.9)'
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 1.05,
+                                grid: {
+                                    color: 'rgba(226, 232, 240, 1)'
+                                }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+
+                // Populate Table
+                const tbody = document.getElementById('report-table-body');
+                const rowKeys = [...classes, 'macro avg', 'weighted avg'];
+                
+                rowKeys.forEach(key => {
+                    if(!report[key]) return;
+                    const r = report[key];
+                    const tr = document.createElement('tr');
+                    tr.className = "table-row-hover transition-colors";
+                    
+                    const isSummary = key.includes('avg');
+                    
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 font-semibold ${isSummary ? 'text-indigo-600 bg-indigo-50/30' : 'text-slate-800'} whitespace-nowrap capitalize">
+                            ${key}
+                        </td>
+                        <td class="px-6 py-4 ${isSummary ? 'bg-indigo-50/30' : ''} text-slate-700">${r.precision.toFixed(4)}</td>
+                        <td class="px-6 py-4 ${isSummary ? 'bg-indigo-50/30' : ''} text-slate-700">${r.recall.toFixed(4)}</td>
+                        <td class="px-6 py-4 ${isSummary ? 'bg-indigo-50/30' : ''} text-slate-700 font-medium">${r["f1-score"].toFixed(4)}</td>
+                        <td class="px-6 py-4 ${isSummary ? 'bg-indigo-50/30 font-semibold' : ''} text-slate-500">${r.support}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('error-message').classList.remove('hidden');
+                document.getElementById('dashboard-content').classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
